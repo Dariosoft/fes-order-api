@@ -5,6 +5,7 @@ import com.friendlyeshop.order.messaging.rabbit.codec.OrderPlacedMessageCodec;
 import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -40,6 +41,24 @@ public class OrderPlacedPublisher {
                     MessagingNames.ORDER_PLACED_ROUTING_KEY,
                     message,
                     correlation);
+            return awaitConfirmation(correlation, confirmTimeout);
+        } catch (AmqpException exception) {
+            return PublishOutcome.failure("broker unavailable: " + exception.getMessage());
+        }
+    }
+
+    public PublishOutcome publishRaw(
+            String routingKey, UUID eventId, String payload, Duration confirmTimeout) {
+        CorrelationData correlation = new CorrelationData(eventId.toString());
+        MessageProperties properties = new MessageProperties();
+        properties.setContentType(CONTENT_TYPE);
+        properties.setContentEncoding(CONTENT_ENCODING);
+        properties.setMessageId(eventId.toString());
+        properties.setType(routingKey);
+        Message message = new Message(payload.getBytes(StandardCharsets.UTF_8), properties);
+        try {
+            rabbitTemplate.send(
+                    MessagingNames.ORDERS_EXCHANGE, routingKey, message, correlation);
             return awaitConfirmation(correlation, confirmTimeout);
         } catch (AmqpException exception) {
             return PublishOutcome.failure("broker unavailable: " + exception.getMessage());

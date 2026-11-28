@@ -1,5 +1,6 @@
 package com.friendlyeshop.order.messaging.outbox;
 
+import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.OrderEventMetrics;
 import com.friendlyeshop.order.messaging.rabbit.codec.OrderPlacedMessageCodec;
 import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
@@ -68,6 +69,10 @@ public class OutboxRelay {
     }
 
     private PublishOutcome attemptPublish(OrderOutbox event) {
+        if (!MessagingNames.ORDER_PLACED_EVENT.equals(event.getEventType())) {
+            return publisher.publishRaw(
+                    event.getEventType(), event.getEventId(), event.getPayload(), confirmTimeout);
+        }
         try {
             OrderPlacedMessage message = messageCodec.decode(event.getPayload());
             return publisher.publish(message, confirmTimeout);

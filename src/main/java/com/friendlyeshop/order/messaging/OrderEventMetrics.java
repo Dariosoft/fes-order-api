@@ -22,6 +22,14 @@ public class OrderEventMetrics {
 
     private final Counter outboxPublishFailures;
 
+    private final Counter ordersPaid;
+
+    private final Counter ordersCancelled;
+
+    private final Counter paymentResultsIgnored;
+
+    private final Counter paymentResultsUnknown;
+
     public OrderEventMetrics(MeterRegistry registry) {
         this.ordersCreated = Counter.builder("orders_created_total")
                 .description("Orders accepted through POST /orders")
@@ -43,6 +51,20 @@ public class OrderEventMetrics {
                 .register(registry);
         this.outboxPublishFailures = Counter.builder("orders_outbox_publish_failures_total")
                 .description("Outbox publish attempts that were not confirmed")
+                .register(registry);
+        this.ordersPaid = Counter.builder("orders_payment_results_total")
+                .tag("result", OrderStatus.PAID.name())
+                .description("Payment results applied to orders")
+                .register(registry);
+        this.ordersCancelled = Counter.builder("orders_payment_results_total")
+                .tag("result", OrderStatus.CANCELLED.name())
+                .description("Payment results applied to orders")
+                .register(registry);
+        this.paymentResultsIgnored = Counter.builder("orders_payment_results_ignored_total")
+                .description("Payment results ignored because the order is not STOCK_RESERVED")
+                .register(registry);
+        this.paymentResultsUnknown = Counter.builder("orders_payment_results_unknown_total")
+                .description("Payment results received for unknown orders")
                 .register(registry);
     }
 
@@ -73,5 +95,22 @@ public class OrderEventMetrics {
 
     public void outboxPublishFailed() {
         outboxPublishFailures.increment();
+    }
+
+    public void paymentResult(OrderStatus targetStatus) {
+        switch (targetStatus) {
+            case PAID -> ordersPaid.increment();
+            case CANCELLED -> ordersCancelled.increment();
+            default -> throw new IllegalArgumentException(
+                    "Not a payment result status: " + targetStatus);
+        }
+    }
+
+    public void paymentResultIgnored() {
+        paymentResultsIgnored.increment();
+    }
+
+    public void paymentResultUnknown() {
+        paymentResultsUnknown.increment();
     }
 }

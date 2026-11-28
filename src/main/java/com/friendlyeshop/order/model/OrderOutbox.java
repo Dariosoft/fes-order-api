@@ -85,4 +85,20 @@ public class OrderOutbox {
         outbox.kafkaNextAttemptAt = occurredAt;
         return outbox;
     }
+
+    public static OrderOutbox forKafka(
+            UUID eventId, String eventType, UUID aggregateId, String payload, Instant occurredAt) {
+        OrderOutbox outbox = pending(eventId, eventType, aggregateId, payload, occurredAt);
+        outbox.status = OutboxStatus.PUBLISHED;
+        outbox.publishedAt = occurredAt;
+        return outbox;
+    }
+
+    public static OrderOutbox forRabbit(
+            UUID eventId, String eventType, UUID aggregateId, String payload, Instant occurredAt) {
+        OrderOutbox outbox = pending(eventId, eventType, aggregateId, payload, occurredAt);
+        outbox.kafkaStatus = KafkaOutboxStatus.PUBLISHED;
+        outbox.kafkaPublishedAt = occurredAt;
+        return outbox;
+    }
 }

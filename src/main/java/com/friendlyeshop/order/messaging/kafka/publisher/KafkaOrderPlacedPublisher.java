@@ -4,6 +4,7 @@ import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.rabbit.codec.OrderPlacedMessageCodec;
 import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -27,6 +28,20 @@ public class KafkaOrderPlacedPublisher {
         this.kafkaTemplate = kafkaTemplate;
         this.messageCodec = messageCodec;
         this.topic = topic;
+    }
+
+    public KafkaPublishOutcome publishRaw(UUID orderId, String payload, Duration sendTimeout) {
+        try {
+            kafkaTemplate
+                    .send(topic, orderId.toString(), payload)
+                    .get(sendTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            return KafkaPublishOutcome.success();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return KafkaPublishOutcome.failure("interrupted while awaiting Kafka confirmation");
+        } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+            return KafkaPublishOutcome.failure("kafka publish failed: " + exception.getMessage());
+        }
     }
 
     public KafkaPublishOutcome publish(OrderPlacedMessage event, Duration sendTimeout) {

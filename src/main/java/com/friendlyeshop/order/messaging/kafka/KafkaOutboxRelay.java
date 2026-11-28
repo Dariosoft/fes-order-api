@@ -1,5 +1,6 @@
 package com.friendlyeshop.order.messaging.kafka;
 
+import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.kafka.publisher.KafkaOrderPlacedPublisher;
 import com.friendlyeshop.order.messaging.kafka.publisher.KafkaPublishOutcome;
 import com.friendlyeshop.order.messaging.outbox.OutboxBackoff;
@@ -68,6 +69,9 @@ public class KafkaOutboxRelay {
     }
 
     private KafkaPublishOutcome attemptPublish(OrderOutbox event) {
+        if (!MessagingNames.ORDER_PLACED_EVENT.equals(event.getEventType())) {
+            return publisher.publishRaw(event.getAggregateId(), event.getPayload(), sendTimeout);
+        }
         try {
             OrderPlacedMessage message = messageCodec.decode(event.getPayload());
             return publisher.publish(message, sendTimeout);
