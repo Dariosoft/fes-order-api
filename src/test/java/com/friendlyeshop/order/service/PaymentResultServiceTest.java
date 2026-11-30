@@ -15,15 +15,17 @@ import com.friendlyeshop.order.messaging.OrderEventMetrics;
 import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
 import com.friendlyeshop.order.messaging.order.codec.OrderLifecycleMessageCodec;
 import com.friendlyeshop.order.messaging.order.codec.StockReleaseMessageCodec;
+import com.friendlyeshop.order.messaging.outbox.model.OutboxDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.OutboxMessage;
+import com.friendlyeshop.order.messaging.outbox.repository.OutboxDeliveryRepository;
+import com.friendlyeshop.order.messaging.outbox.repository.OutboxMessageRepository;
 import com.friendlyeshop.order.model.Order;
 import com.friendlyeshop.order.model.OrderItem;
 import com.friendlyeshop.order.model.OrderItemId;
-import com.friendlyeshop.order.model.OrderOutbox;
 import com.friendlyeshop.order.model.enums.Currency;
-import com.friendlyeshop.order.model.enums.KafkaOutboxStatus;
 import com.friendlyeshop.order.model.enums.OrderStatus;
+import com.friendlyeshop.order.model.enums.OutboxBroker;
 import com.friendlyeshop.order.model.enums.OutboxStatus;
-import com.friendlyeshop.order.repository.OrderOutboxRepository;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -38,7 +40,10 @@ class PaymentResultServiceTest {
 
     private final OrderRepository orderRepository = mock(OrderRepository.class);
 
-    private final OrderOutboxRepository outboxRepository = mock(OrderOutboxRepository.class);
+    private final OutboxMessageRepository messageRepository = mock(OutboxMessageRepository.class);
+
+    private final OutboxDeliveryRepository deliveryRepository =
+            mock(OutboxDeliveryRepository.class);
 
     private final OrderLifecycleMessageCodec lifecycleCodec = mock(OrderLifecycleMessageCodec.class);
 
@@ -47,7 +52,12 @@ class PaymentResultServiceTest {
     private final OrderEventMetrics metrics = mock(OrderEventMetrics.class);
 
     private final PaymentResultService service = new PaymentResultService(
-            orderRepository, outboxRepository, lifecycleCodec, stockReleaseCodec, metrics);
+            orderRepository,
+            messageRepository,
+            deliveryRepository,
+            lifecycleCodec,
+            stockReleaseCodec,
+            metrics);
 
     private UUID orderId;
 
@@ -65,7 +75,7 @@ class PaymentResultServiceTest {
     }
 
     @Test
-    void approvedPaymentMarksOrderPaidAndQueuesLifecycleEvent() {
+    void approvedPaymentMarksOrderPaidAndQueuesKafkaDelivery() {
         when(orderRepository.transitionStatus(orderId, OrderStatus.STOCK_RESERVED, OrderStatus.PAID))
                 .thenReturn(1);
         Order order = order();
@@ -74,12 +84,20 @@ class PaymentResultServiceTest {
         PaymentResultOutcome outcome = service.apply(approved);
 
         assertThat(outcome).isEqualTo(PaymentResultOutcome.APPLIED);
-        ArgumentCaptor<OrderOutbox> captor = ArgumentCaptor.forClass(OrderOutbox.class);
-        verify(outboxRepository).save(captor.capture());
-        OrderOutbox saved = captor.getValue();
-        assertThat(saved.getEventType()).isEqualTo("order.paid");
-        assertThat(saved.getStatus()).isEqualTo(OutboxStatus.PUBLISHED);
-        assertThat(saved.getKafkaStatus()).isEqualTo(KafkaOutboxStatus.PENDING);
+        ArgumentCaptor<OutboxMessage> messageCaptor =
+                ArgumentCaptor.forClass(OutboxMessage.class);
+        verify(messageRepository).saveAndFlush(messageCaptor.capture());
+        OutboxMessage message = messageCaptor.getValue();
+        assertThat(message.getEventType()).isEqualTo("order.paid");
+        assertThat(message.getAggregateId()).isEqualTo(orderId);
+
+        ArgumentCaptor<OutboxDelivery> deliveryCaptor =
+                ArgumentCaptor.forClass(OutboxDelivery.class);
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        OutboxDelivery delivery = deliveryCaptor.getValue();
+        assertThat(delivery.getId().getBroker()).isEqualTo(OutboxBroker.KAFKA);
+        assertThat(delivery.getStatus()).isEqualTo(OutboxStatus.PENDING);
+        assertThat(delivery.getId().getMessageId()).isEqualTo(message.getMessageId());
         verify(metrics).paymentResult(OrderStatus.PAID);
     }
 
@@ -93,20 +111,32 @@ class PaymentResultServiceTest {
         PaymentResultOutcome outcome = service.apply(rejected);
 
         assertThat(outcome).isEqualTo(PaymentResultOutcome.APPLIED);
-        ArgumentCaptor<OrderOutbox> captor = ArgumentCaptor.forClass(OrderOutbox.class);
-        verify(outboxRepository, times(2)).save(captor.capture());
-        List<OrderOutbox> saved = captor.getAllValues();
-        OrderOutbox lifecycle = saved.stream()
-                .filter(row -> "order.cancelled".equals(row.getEventType()))
+        ArgumentCaptor<OutboxMessage> messageCaptor =
+                ArgumentCaptor.forClass(OutboxMessage.class);
+        verify(messageRepository, times(2)).saveAndFlush(messageCaptor.capture());
+        List<OutboxMessage> messages = messageCaptor.getAllValues();
+        OutboxMessage lifecycle = messages.stream()
+                .filter(message -> "order.cancelled".equals(message.getEventType()))
                 .findFirst()
                 .orElseThrow();
-        OrderOutbox release = saved.stream()
-                .filter(row -> "stock.release".equals(row.getEventType()))
+        OutboxMessage release = messages.stream()
+                .filter(message -> "stock.release".equals(message.getEventType()))
                 .findFirst()
                 .orElseThrow();
-        assertThat(lifecycle.getKafkaStatus()).isEqualTo(KafkaOutboxStatus.PENDING);
-        assertThat(release.getStatus()).isEqualTo(OutboxStatus.PENDING);
-        assertThat(release.getKafkaStatus()).isEqualTo(KafkaOutboxStatus.PUBLISHED);
+
+        ArgumentCaptor<OutboxDelivery> deliveryCaptor =
+                ArgumentCaptor.forClass(OutboxDelivery.class);
+        verify(deliveryRepository, times(2)).save(deliveryCaptor.capture());
+        List<OutboxDelivery> deliveries = deliveryCaptor.getAllValues();
+        assertThat(deliveries)
+                .anySatisfy(delivery -> {
+                    assertThat(delivery.getId().getMessageId()).isEqualTo(lifecycle.getMessageId());
+                    assertThat(delivery.getId().getBroker()).isEqualTo(OutboxBroker.KAFKA);
+                })
+                .anySatisfy(delivery -> {
+                    assertThat(delivery.getId().getMessageId()).isEqualTo(release.getMessageId());
+                    assertThat(delivery.getId().getBroker()).isEqualTo(OutboxBroker.RABBIT);
+                });
         verify(metrics).paymentResult(OrderStatus.CANCELLED);
     }
 
@@ -119,7 +149,8 @@ class PaymentResultServiceTest {
         PaymentResultOutcome outcome = service.apply(approved);
 
         assertThat(outcome).isEqualTo(PaymentResultOutcome.IGNORED);
-        verify(outboxRepository, never()).save(any());
+        verify(messageRepository, never()).saveAndFlush(any());
+        verify(deliveryRepository, never()).save(any());
         verify(metrics).paymentResultIgnored();
     }
 

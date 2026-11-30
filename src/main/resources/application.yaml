@@ -65,6 +65,4 @@ app:
   kafka:
     topic: orders.events
     payments-topic: payments.events
-    poll-interval-ms: 5000
-    batch-size: 50
     send-timeout-ms: 5000

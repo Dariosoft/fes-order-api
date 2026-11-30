@@ -1,12 +1,12 @@
 # Plan 004 — Resultado de pago, estados del pedido y compensación
 
 ## Enfoque
-Arquitectura Layered. Se agregan estados, un consumidor Kafka de `payments.events` y se generaliza
-el outbox para publicar distintos tipos de evento por RabbitMQ y por Kafka.
+Arquitectura Layered. Se agregan estados, un consumidor Kafka de `payments.events` y se normaliza
+el outbox en mensajes canónicos y entregas por broker (RabbitMQ y Kafka).
 
 ## Estados (RF-2, RF-3, RF-8)
 - `model/enums/OrderStatus` suma `PAID` y `CANCELLED`.
-- `V5__extend_order_status.sql` reemplaza el check de `orders.status` para incluir los nuevos
+- `V4__extend_order_status.sql` reemplaza el check de `orders.status` para incluir los nuevos
   valores (sin editar V2).
 - `OrderRepository.transitionStatus` se reutiliza: solo transiciona desde `STOCK_RESERVED`.
 
@@ -22,20 +22,26 @@ el outbox para publicar distintos tipos de evento por RabbitMQ y por Kafka.
   `order.paid`/`order.cancelled`.
 - `messaging/order/model/StockReleaseMessage` + `codec/StockReleaseMessageCodec` para el comando
   `stock.release`.
-- Se generalizan los relays del outbox:
-  - `OutboxRelay` publica el payload crudo al exchange `orders` con routing key = `event_type`.
-  - `KafkaOutboxRelay` publica el payload crudo a `orders.events` con key `aggregate_id`.
-- `OrderOutbox` suma fábricas `forRabbit(...)` (status PENDING, kafka PUBLISHED) y
-  `forKafka(...)` (status PUBLISHED, kafka PENDING); `order.placed` conserva ambos PENDING.
-- Así `order.paid`/`order.cancelled` van solo a Kafka y `stock.release` va solo a RabbitMQ, sin
-  doble escritura ni pérdida (RF-7, RF-13).
+- El outbox se normaliza en `outbox_messages` (mensaje canónico: `message_id`, `event_type`,
+  `aggregate_id`, `payload`, `occurred_at`) y `outbox_deliveries` (una fila por broker:
+  `message_id`, `broker`, `status`, `attempts`, `next_attempt_at`, `published_at`).
+- `OrderService` crea un mensaje `order.placed` con dos deliveries (`RABBIT` y `KAFKA`) en la misma
+  transacción; `PaymentResultService` crea `order.paid`/`order.cancelled` solo con delivery `KAFKA`
+  y `stock.release` solo con delivery `RABBIT`.
+- `OutboxRelay` se instancia una vez por broker y publica solo las deliveries `PENDING` de su
+  broker: Rabbit usa el exchange `orders` con routing key = `event_type`; Kafka usa
+  `orders.events` con key `aggregate_id`.
+- Así cada canal tiene su propio ciclo de reintento y desaparece el `PUBLISHED` usado como “saltar
+  el otro broker” (RF-7, RF-13).
 
 ## Observabilidad y compatibilidad (RF-9, RF-14)
 - `OrderEventMetrics` suma contadores de pago aplicado/ignorado/desconocido.
+- `OutboxRelayMetrics` expone pendientes, publicados y fallos por broker.
 - Se conservan `/purchases`, `/orders`, health checks, métricas y envs.
 
 ## Pruebas
 - `PaymentResultServiceTest`: aprobado, rechazado, reentrega, evento para estado no válido,
   pedido desconocido.
-- `PaymentResultListenerTest` y `OrderLifecycleMessageCodecTest`.
-- Relays actualizados; `./mvnw verify`.
+- `PaymentResultListenerTest`, `OrderEventMessagesTest` y `OutboxRepositoryIntegrationTest`.
+- `OutboxRelayTest`, `RabbitOutboxPublisherTest`, `KafkaOutboxPublisherTest` y
+  `OutboxRelayMetricsTest`; `./mvnw verify`.

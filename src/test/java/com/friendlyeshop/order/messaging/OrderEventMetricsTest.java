@@ -20,16 +20,12 @@ class OrderEventMetricsTest {
         metrics.stockResult(OrderStatus.STOCK_REJECTED);
         metrics.stockResultIgnored();
         metrics.stockResultUnknown();
-        metrics.outboxPublished();
-        metrics.outboxPublishFailed();
 
         assertThat(counter("orders_created_total")).isEqualTo(1.0);
         assertThat(counter("orders_stock_results_total", "result", "STOCK_RESERVED")).isEqualTo(1.0);
         assertThat(counter("orders_stock_results_total", "result", "STOCK_REJECTED")).isEqualTo(1.0);
         assertThat(counter("orders_stock_results_ignored_total")).isEqualTo(1.0);
         assertThat(counter("orders_stock_results_unknown_total")).isEqualTo(1.0);
-        assertThat(counter("orders_outbox_published_total")).isEqualTo(1.0);
-        assertThat(counter("orders_outbox_publish_failures_total")).isEqualTo(1.0);
     }
 
     @Test

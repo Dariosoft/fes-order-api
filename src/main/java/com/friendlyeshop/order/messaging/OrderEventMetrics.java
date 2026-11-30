@@ -18,10 +18,6 @@ public class OrderEventMetrics {
 
     private final Counter stockResultsUnknown;
 
-    private final Counter outboxPublished;
-
-    private final Counter outboxPublishFailures;
-
     private final Counter ordersPaid;
 
     private final Counter ordersCancelled;
@@ -45,12 +41,6 @@ public class OrderEventMetrics {
                 .register(registry);
         this.stockResultsUnknown = Counter.builder("orders_stock_results_unknown_total")
                 .description("Stock results received for unknown orders")
-                .register(registry);
-        this.outboxPublished = Counter.builder("orders_outbox_published_total")
-                .description("Outbox events acknowledged by the broker")
-                .register(registry);
-        this.outboxPublishFailures = Counter.builder("orders_outbox_publish_failures_total")
-                .description("Outbox publish attempts that were not confirmed")
                 .register(registry);
         this.ordersPaid = Counter.builder("orders_payment_results_total")
                 .tag("result", OrderStatus.PAID.name())
@@ -87,14 +77,6 @@ public class OrderEventMetrics {
 
     public void stockResultUnknown() {
         stockResultsUnknown.increment();
-    }
-
-    public void outboxPublished() {
-        outboxPublished.increment();
-    }
-
-    public void outboxPublishFailed() {
-        outboxPublishFailures.increment();
     }
 
     public void paymentResult(OrderStatus targetStatus) {

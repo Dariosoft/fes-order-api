@@ -10,17 +10,20 @@ import static org.mockito.Mockito.when;
 import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.exception.InvalidOrderException;
 import com.friendlyeshop.order.messaging.OrderEventMetrics;
+import com.friendlyeshop.order.messaging.outbox.model.OutboxDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.OutboxMessage;
+import com.friendlyeshop.order.messaging.outbox.repository.OutboxDeliveryRepository;
+import com.friendlyeshop.order.messaging.outbox.repository.OutboxMessageRepository;
 import com.friendlyeshop.order.messaging.rabbit.codec.OrderPlacedMessageCodec;
 import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
 import com.friendlyeshop.order.model.Order;
-import com.friendlyeshop.order.model.OrderOutbox;
 import com.friendlyeshop.order.model.dto.in.CreateOrderDetails;
 import com.friendlyeshop.order.model.dto.in.OrderItemDetails;
 import com.friendlyeshop.order.model.dto.out.OrderResponse;
 import com.friendlyeshop.order.model.enums.Currency;
 import com.friendlyeshop.order.model.enums.OrderStatus;
+import com.friendlyeshop.order.model.enums.OutboxBroker;
 import com.friendlyeshop.order.model.enums.OutboxStatus;
-import com.friendlyeshop.order.repository.OrderOutboxRepository;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -40,7 +43,10 @@ class OrderServiceTest {
     private OrderRepository orderRepository;
 
     @Mock
-    private OrderOutboxRepository orderOutboxRepository;
+    private OutboxMessageRepository outboxMessageRepository;
+
+    @Mock
+    private OutboxDeliveryRepository outboxDeliveryRepository;
 
     @Mock
     private OrderEventMetrics metrics;
@@ -54,7 +60,8 @@ class OrderServiceTest {
         messageCodec = new OrderPlacedMessageCodec(JsonMapper.builder().build());
         orderService = new OrderService(
                 orderRepository,
-                orderOutboxRepository,
+                outboxMessageRepository,
+                outboxDeliveryRepository,
                 new OrderTotalCalculator(),
                 messageCodec,
                 metrics);
@@ -82,20 +89,22 @@ class OrderServiceTest {
         assertThat(savedOrder.getItems().getFirst().getQuantity()).isEqualTo(2);
         assertThat(savedOrder.getTotal()).isEqualByComparingTo("20.00");
 
-        ArgumentCaptor<OrderOutbox> outboxCaptor = ArgumentCaptor.forClass(OrderOutbox.class);
-        verify(orderOutboxRepository).save(outboxCaptor.capture());
-        OrderOutbox outbox = outboxCaptor.getValue();
-        assertThat(outbox.getStatus()).isEqualTo(OutboxStatus.PENDING);
-        assertThat(outbox.getEventType()).isEqualTo(MessagingNames.ORDER_PLACED_EVENT);
-        assertThat(outbox.getAggregateId()).isEqualTo(savedOrder.getId());
+        ArgumentCaptor<OutboxMessage> messageCaptor =
+                ArgumentCaptor.forClass(OutboxMessage.class);
+        verify(outboxMessageRepository).saveAndFlush(messageCaptor.capture());
+        OutboxMessage outboxMessage = messageCaptor.getValue();
+        assertThat(outboxMessage.getEventType()).isEqualTo(MessagingNames.ORDER_PLACED_EVENT);
+        assertThat(outboxMessage.getAggregateId()).isEqualTo(savedOrder.getId());
 
-        OrderPlacedMessage message = messageCodec.decode(outbox.getPayload());
+        OrderPlacedMessage message = messageCodec.decode(outboxMessage.getPayload());
         assertThat(message.orderId()).isEqualTo(savedOrder.getId());
         assertThat(message.tenantId()).isEqualTo(tenantId);
         assertThat(message.items()).hasSize(1);
         assertThat(message.items().getFirst().productId()).isEqualTo(productId);
         assertThat(message.total()).isEqualByComparingTo("20.00");
         assertThat(message.currency()).isEqualTo(Currency.ARS);
+
+        assertDeliveriesFor(outboxMessage.getMessageId());
         verify(metrics).orderCreated();
     }
 
@@ -109,7 +118,8 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> orderService.create(details))
                 .isInstanceOf(InvalidOrderException.class);
-        verifyNoInteractions(orderRepository, orderOutboxRepository, metrics);
+        verifyNoInteractions(
+                orderRepository, outboxMessageRepository, outboxDeliveryRepository, metrics);
     }
 
     @Test
@@ -121,12 +131,13 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> orderService.create(details))
                 .isInstanceOf(InvalidOrderException.class);
-        verifyNoInteractions(orderRepository, orderOutboxRepository, metrics);
+        verifyNoInteractions(
+                orderRepository, outboxMessageRepository, outboxDeliveryRepository, metrics);
     }
 
     @Test
     void propagatesOutboxFailure() {
-        when(orderOutboxRepository.save(any(OrderOutbox.class)))
+        when(outboxMessageRepository.saveAndFlush(any(OutboxMessage.class)))
                 .thenThrow(new IllegalStateException("db down"));
         CreateOrderDetails details = new CreateOrderDetails(
                 UUID.randomUUID(),
@@ -135,6 +146,20 @@ class OrderServiceTest {
         assertThatThrownBy(() -> orderService.create(details))
                 .isInstanceOf(IllegalStateException.class);
         verify(orderRepository).save(any(Order.class));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void assertDeliveriesFor(UUID messageId) {
+        ArgumentCaptor<List<OutboxDelivery>> deliveries = ArgumentCaptor.forClass(List.class);
+        verify(outboxDeliveryRepository).saveAll(deliveries.capture());
+        assertThat(deliveries.getValue())
+                .hasSize(2)
+                .allSatisfy(delivery -> {
+                    assertThat(delivery.getId().getMessageId()).isEqualTo(messageId);
+                    assertThat(delivery.getStatus()).isEqualTo(OutboxStatus.PENDING);
+                })
+                .extracting(delivery -> delivery.getId().getBroker())
+                .containsExactlyInAnyOrder(OutboxBroker.RABBIT, OutboxBroker.KAFKA);
     }
 
     private OrderItemDetails item(UUID productId, Currency currency) {
