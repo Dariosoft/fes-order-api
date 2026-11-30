@@ -2,16 +2,19 @@ package com.friendlyeshop.order.service;
 
 import com.friendlyeshop.order.exception.InvalidOrderException;
 import com.friendlyeshop.order.messaging.OrderEventMetrics;
+import com.friendlyeshop.order.messaging.outbox.model.OutboxDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.OutboxMessage;
+import com.friendlyeshop.order.messaging.outbox.repository.OutboxDeliveryRepository;
+import com.friendlyeshop.order.messaging.outbox.repository.OutboxMessageRepository;
 import com.friendlyeshop.order.messaging.rabbit.codec.OrderPlacedMessageCodec;
 import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
 import com.friendlyeshop.order.model.Order;
 import com.friendlyeshop.order.model.OrderItem;
-import com.friendlyeshop.order.model.OrderOutbox;
 import com.friendlyeshop.order.model.dto.in.CreateOrderDetails;
 import com.friendlyeshop.order.model.dto.in.OrderItemDetails;
 import com.friendlyeshop.order.model.dto.out.OrderResponse;
 import com.friendlyeshop.order.model.enums.Currency;
-import com.friendlyeshop.order.repository.OrderOutboxRepository;
+import com.friendlyeshop.order.model.enums.OutboxBroker;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -25,7 +28,9 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
 
-    private final OrderOutboxRepository orderOutboxRepository;
+    private final OutboxMessageRepository outboxMessageRepository;
+
+    private final OutboxDeliveryRepository outboxDeliveryRepository;
 
     private final OrderTotalCalculator totalCalculator;
 
@@ -35,12 +40,14 @@ public class OrderService {
 
     public OrderService(
             OrderRepository orderRepository,
-            OrderOutboxRepository orderOutboxRepository,
+            OutboxMessageRepository outboxMessageRepository,
+            OutboxDeliveryRepository outboxDeliveryRepository,
             OrderTotalCalculator totalCalculator,
             OrderPlacedMessageCodec messageCodec,
             OrderEventMetrics metrics) {
         this.orderRepository = orderRepository;
-        this.orderOutboxRepository = orderOutboxRepository;
+        this.outboxMessageRepository = outboxMessageRepository;
+        this.outboxDeliveryRepository = outboxDeliveryRepository;
         this.totalCalculator = totalCalculator;
         this.messageCodec = messageCodec;
         this.metrics = metrics;
@@ -62,11 +69,17 @@ public class OrderService {
     }
 
     private void saveOrderPlacedOutbox(Order order, Instant occurredAt) {
-        UUID eventId = UUID.randomUUID();
-        OrderPlacedMessage message = OrderPlacedMessage.from(order, eventId);
-        OrderOutbox outbox = OrderOutbox.pending(
-                eventId, message.eventType(), order.getId(), messageCodec.encode(message), occurredAt);
-        orderOutboxRepository.save(outbox);
+        UUID messageId = UUID.randomUUID();
+        OrderPlacedMessage message = OrderPlacedMessage.from(order, messageId);
+        outboxMessageRepository.saveAndFlush(OutboxMessage.create(
+                messageId,
+                message.eventType(),
+                order.getId(),
+                messageCodec.encode(message),
+                occurredAt));
+        outboxDeliveryRepository.saveAll(List.of(
+                OutboxDelivery.pending(messageId, OutboxBroker.RABBIT, occurredAt),
+                OutboxDelivery.pending(messageId, OutboxBroker.KAFKA, occurredAt)));
     }
 
     private static Currency requireSingleCurrency(List<OrderItemDetails> items) {

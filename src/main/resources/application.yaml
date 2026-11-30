@@ -32,6 +32,11 @@ spring:
         max.in.flight.requests.per.connection: 5
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
 management:
   endpoints:
     web:
@@ -59,6 +64,5 @@ app:
     stock-results-queue: order.stock-results
   kafka:
     topic: orders.events
-    poll-interval-ms: 5000
-    batch-size: 50
+    payments-topic: payments.events
     send-timeout-ms: 5000

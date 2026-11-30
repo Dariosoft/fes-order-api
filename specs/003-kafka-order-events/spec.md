@@ -1,5 +1,8 @@
 # Spec 003 — Publicación de order.placed en Kafka desde el outbox
 
+> **Nota de evolución:** el esquema de outbox descrito aquí fue reemplazado en la spec 004
+> por `outbox_messages` + `outbox_deliveries`. Este documento se conserva como historia.
+
 ## Contexto y objetivo
 
 La Fase 1 ya registra el pedido y su evento `order.placed` en el outbox y lo publica en RabbitMQ

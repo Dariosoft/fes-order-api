@@ -14,6 +14,14 @@ public final class MessagingNames {
 
     public static final String ORDER_PLACED_EVENT = "order.placed";
 
+    public static final String ORDER_PAID_EVENT = "order.paid";
+
+    public static final String ORDER_CANCELLED_EVENT = "order.cancelled";
+
+    public static final String STOCK_RELEASE_ROUTING_KEY = "stock.release";
+
+    public static final String PAYMENTS_TOPIC = "payments.events";
+
     public static final String STOCK_RESULTS_QUEUE = "order.stock-results";
 
     public static final String STOCK_RESULTS_RETRY_QUEUE = "order.stock-results.retry";

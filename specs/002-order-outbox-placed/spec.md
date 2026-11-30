@@ -1,5 +1,8 @@
 # Spec 002 — Alta de pedido con outbox y publicación de order.placed
 
+> **Nota de evolución:** el esquema de outbox descrito aquí fue reemplazado en la spec 004
+> por `outbox_messages` + `outbox_deliveries`. Este documento se conserva como historia.
+
 ## Contexto y objetivo
 
 Friendly E-Shop necesita iniciar el ciclo de venta asíncrono de la Fase 1. Hoy `order-api` solo expone un `/orders` de disponibilidad y todavía no registra pedidos reales. Este corte habilita el alta mínima de un pedido, garantiza que el pedido aceptado y su evento `order.placed` no se separen ni se pierdan aunque el broker no esté disponible, y actualiza el pedido con el resultado de la reserva de stock sin corromperlo ante reentregas, resultados contradictorios o mensajes de pedidos desconocidos. El resultado es la base del proceso de venta asíncrono; la reserva de stock, las notificaciones al vendedor y los pagos pertenecen a otros servicios e iteraciones.

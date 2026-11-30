@@ -18,9 +18,13 @@ public class OrderEventMetrics {
 
     private final Counter stockResultsUnknown;
 
-    private final Counter outboxPublished;
+    private final Counter ordersPaid;
 
-    private final Counter outboxPublishFailures;
+    private final Counter ordersCancelled;
+
+    private final Counter paymentResultsIgnored;
+
+    private final Counter paymentResultsUnknown;
 
     public OrderEventMetrics(MeterRegistry registry) {
         this.ordersCreated = Counter.builder("orders_created_total")
@@ -38,11 +42,19 @@ public class OrderEventMetrics {
         this.stockResultsUnknown = Counter.builder("orders_stock_results_unknown_total")
                 .description("Stock results received for unknown orders")
                 .register(registry);
-        this.outboxPublished = Counter.builder("orders_outbox_published_total")
-                .description("Outbox events acknowledged by the broker")
+        this.ordersPaid = Counter.builder("orders_payment_results_total")
+                .tag("result", OrderStatus.PAID.name())
+                .description("Payment results applied to orders")
                 .register(registry);
-        this.outboxPublishFailures = Counter.builder("orders_outbox_publish_failures_total")
-                .description("Outbox publish attempts that were not confirmed")
+        this.ordersCancelled = Counter.builder("orders_payment_results_total")
+                .tag("result", OrderStatus.CANCELLED.name())
+                .description("Payment results applied to orders")
+                .register(registry);
+        this.paymentResultsIgnored = Counter.builder("orders_payment_results_ignored_total")
+                .description("Payment results ignored because the order is not STOCK_RESERVED")
+                .register(registry);
+        this.paymentResultsUnknown = Counter.builder("orders_payment_results_unknown_total")
+                .description("Payment results received for unknown orders")
                 .register(registry);
     }
 
@@ -67,11 +79,20 @@ public class OrderEventMetrics {
         stockResultsUnknown.increment();
     }
 
-    public void outboxPublished() {
-        outboxPublished.increment();
+    public void paymentResult(OrderStatus targetStatus) {
+        switch (targetStatus) {
+            case PAID -> ordersPaid.increment();
+            case CANCELLED -> ordersCancelled.increment();
+            default -> throw new IllegalArgumentException(
+                    "Not a payment result status: " + targetStatus);
+        }
     }
 
-    public void outboxPublishFailed() {
-        outboxPublishFailures.increment();
+    public void paymentResultIgnored() {
+        paymentResultsIgnored.increment();
+    }
+
+    public void paymentResultUnknown() {
+        paymentResultsUnknown.increment();
     }
 }
