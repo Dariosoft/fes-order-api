@@ -86,6 +86,26 @@ class KafkaOutboxRelayTest {
                 .markKafkaPublished(any(), any(), any());
     }
 
+    @Test
+    void publishesRawPayloadForNonOrderPlacedEvents() {
+        UUID eventId = UUID.randomUUID();
+        UUID aggregateId = UUID.randomUUID();
+        OrderOutbox outbox = OrderOutbox.forKafka(
+                eventId, "order.paid", aggregateId, "{\"k\":1}", Instant.now());
+        when(outboxRepository.findReadyForKafka(
+                eq(KafkaOutboxStatus.PENDING), any(), any())).thenReturn(List.of(outbox));
+        when(publisher.publishRaw(eq(aggregateId), eq("{\"k\":1}"), any()))
+                .thenReturn(KafkaPublishOutcome.success());
+        when(outboxRepository.markKafkaPublished(
+                eq(eventId), eq(KafkaOutboxStatus.PUBLISHED), any())).thenReturn(1);
+
+        relay.publishPending();
+
+        verify(publisher).publishRaw(eq(aggregateId), eq("{\"k\":1}"), any());
+        verify(outboxRepository).markKafkaPublished(
+                eq(eventId), eq(KafkaOutboxStatus.PUBLISHED), any());
+    }
+
     private static OrderOutbox pendingOutbox() {
         return OrderOutbox.pending(
                 UUID.randomUUID(), "order.placed", UUID.randomUUID(), "{}", Instant.now());

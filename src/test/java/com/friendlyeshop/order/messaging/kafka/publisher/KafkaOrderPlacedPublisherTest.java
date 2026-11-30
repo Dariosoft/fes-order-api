@@ -2,6 +2,9 @@ package com.friendlyeshop.order.messaging.kafka.publisher;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -51,7 +54,56 @@ class KafkaOrderPlacedPublisherTest {
                 List.of(),
                 BigDecimal.TEN,
                 Currency.ARS);
-        when(messageCodec.encode(message)).thenReturn(PAYLOAD);
+        lenient().when(messageCodec.encode(message)).thenReturn(PAYLOAD);
+    }
+
+    @Test
+    void rawReportsSuccessWhenKafkaConfirms() {
+        UUID orderId = UUID.randomUUID();
+        when(kafkaTemplate.send(TOPIC, orderId.toString(), "{}"))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
+
+        assertTrue(publisher.publishRaw(orderId, "{}", Duration.ofSeconds(1)).published());
+    }
+
+    @Test
+    void rawReportsFailureWhenKafkaCompletesExceptionally() {
+        UUID orderId = UUID.randomUUID();
+        CompletableFuture<SendResult<String, String>> failed = new CompletableFuture<>();
+        failed.completeExceptionally(new IllegalStateException("broker down"));
+        when(kafkaTemplate.send(TOPIC, orderId.toString(), "{}")).thenReturn(failed);
+
+        assertFalse(publisher.publishRaw(orderId, "{}", Duration.ofSeconds(1)).published());
+    }
+
+    @Test
+    void rawReportsFailureWhenTimeoutExpires() {
+        UUID orderId = UUID.randomUUID();
+        when(kafkaTemplate.send(TOPIC, orderId.toString(), "{}"))
+                .thenReturn(new CompletableFuture<>());
+
+        assertFalse(publisher.publishRaw(orderId, "{}", Duration.ofMillis(5)).published());
+    }
+
+    @Test
+    void rawReportsFailureWhenKafkaTemplateThrows() {
+        UUID orderId = UUID.randomUUID();
+        when(kafkaTemplate.send(TOPIC, orderId.toString(), "{}"))
+                .thenThrow(new IllegalStateException("unavailable"));
+
+        assertFalse(publisher.publishRaw(orderId, "{}", Duration.ofSeconds(1)).published());
+    }
+
+    @Test
+    void rawReportsFailureWhenInterrupted() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        @SuppressWarnings("unchecked")
+        CompletableFuture<SendResult<String, String>> future = mock(CompletableFuture.class);
+        when(future.get(anyLong(), any())).thenThrow(new InterruptedException("stop"));
+        when(kafkaTemplate.send(TOPIC, orderId.toString(), "{}")).thenReturn(future);
+
+        assertFalse(publisher.publishRaw(orderId, "{}", Duration.ofSeconds(1)).published());
+        assertTrue(Thread.interrupted());
     }
 
     @Test

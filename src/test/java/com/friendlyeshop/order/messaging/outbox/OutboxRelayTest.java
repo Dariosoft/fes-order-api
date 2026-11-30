@@ -109,6 +109,27 @@ class OutboxRelayTest {
         verify(outboxRepository, never()).deleteById(any(UUID.class));
     }
 
+    @Test
+    void publishesRawPayloadForNonOrderPlacedEvents() {
+        UUID eventId = UUID.randomUUID();
+        OrderOutbox raw = OrderOutbox.forKafka(
+                eventId, MessagingNames.ORDER_PAID_EVENT, UUID.randomUUID(), "{\"k\":1}", Instant.now());
+        when(outboxRepository.findReadyToPublish(
+                eq(OutboxStatus.PENDING), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(raw));
+        when(publisher.publishRaw(
+                        eq(MessagingNames.ORDER_PAID_EVENT), eq(eventId), eq("{\"k\":1}"), any(Duration.class)))
+                .thenReturn(PublishOutcome.success());
+        when(outboxRepository.markPublished(any(), any(), any())).thenReturn(1);
+
+        relay.publishPending();
+
+        verify(publisher).publishRaw(
+                eq(MessagingNames.ORDER_PAID_EVENT), eq(eventId), eq("{\"k\":1}"), any(Duration.class));
+        verify(outboxRepository).markPublished(
+                eq(eventId), eq(OutboxStatus.PUBLISHED), any(Instant.class));
+    }
+
     private OrderPlacedMessage event() {
         return new OrderPlacedMessage(
                 UUID.randomUUID(),

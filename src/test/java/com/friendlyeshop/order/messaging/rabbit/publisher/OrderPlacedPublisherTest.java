@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -22,6 +24,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
@@ -95,6 +98,95 @@ class OrderPlacedPublisherTest {
 
         assertThat(outcome.published()).isFalse();
         assertThat(outcome.reason()).contains("returned");
+    }
+
+    @Test
+    void publishesRawPayloadForNonOrderPlacedEvent() {
+        completeSend(new CorrelationData.Confirm(true, null), null);
+        UUID eventId = UUID.randomUUID();
+
+        PublishOutcome outcome = publisher.publishRaw(
+                MessagingNames.STOCK_RELEASE_ROUTING_KEY,
+                eventId,
+                "{\"orderId\":\"x\"}",
+                Duration.ofSeconds(1));
+
+        assertThat(outcome.published()).isTrue();
+        ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+        verify(rabbitTemplate).send(
+                eq(MessagingNames.ORDERS_EXCHANGE),
+                eq(MessagingNames.STOCK_RELEASE_ROUTING_KEY),
+                messageCaptor.capture(),
+                any(CorrelationData.class));
+        Message sent = messageCaptor.getValue();
+        assertThat(sent.getMessageProperties().getMessageId()).isEqualTo(eventId.toString());
+        assertThat(sent.getMessageProperties().getType())
+                .isEqualTo(MessagingNames.STOCK_RELEASE_ROUTING_KEY);
+        assertThat(new String(sent.getBody(), StandardCharsets.UTF_8)).contains("orderId");
+    }
+
+    @Test
+    void rawPublishReportsFailureWhenBrokerNacks() {
+        completeSend(new CorrelationData.Confirm(false, "nack"), null);
+
+        PublishOutcome outcome = publisher.publishRaw(
+                "stock.release", UUID.randomUUID(), "{}", Duration.ofSeconds(1));
+
+        assertThat(outcome.published()).isFalse();
+        assertThat(outcome.reason()).contains("nack");
+    }
+
+    @Test
+    void rawPublishReportsFailureWhenMessageIsReturned() {
+        ReturnedMessage returned =
+                new ReturnedMessage(new Message(new byte[0]), 312, "NO_ROUTE", "orders", "stock.release");
+        completeSend(new CorrelationData.Confirm(true, null), returned);
+
+        PublishOutcome outcome = publisher.publishRaw(
+                "stock.release", UUID.randomUUID(), "{}", Duration.ofSeconds(1));
+
+        assertThat(outcome.published()).isFalse();
+        assertThat(outcome.reason()).contains("returned");
+    }
+
+    @Test
+    void rawPublishReportsFailureWhenBrokerThrows() {
+        doThrow(new AmqpException("down")).when(rabbitTemplate).send(
+                anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+
+        PublishOutcome outcome = publisher.publishRaw(
+                "stock.release", UUID.randomUUID(), "{}", Duration.ofSeconds(1));
+
+        assertThat(outcome.published()).isFalse();
+        assertThat(outcome.reason()).contains("broker unavailable");
+    }
+
+    @Test
+    void rawPublishReportsFailureWhenConfirmationTimesOut() {
+        doNothing().when(rabbitTemplate).send(
+                anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+
+        PublishOutcome outcome = publisher.publishRaw(
+                "stock.release", UUID.randomUUID(), "{}", Duration.ofMillis(5));
+
+        assertThat(outcome.published()).isFalse();
+        assertThat(outcome.reason()).contains("confirmation failed");
+    }
+
+    @Test
+    void rawPublishReportsFailureWhenInterrupted() {
+        doNothing().when(rabbitTemplate).send(
+                anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+        Thread.currentThread().interrupt();
+        try {
+            PublishOutcome outcome = publisher.publishRaw(
+                    "stock.release", UUID.randomUUID(), "{}", Duration.ofSeconds(1));
+
+            assertThat(outcome.published()).isFalse();
+            assertThat(outcome.reason()).contains("interrupted");
+        } finally {
+            assertThat(Thread.interrupted()).isTrue();
+        }
     }
 
     private void completeSend(CorrelationData.Confirm confirm, ReturnedMessage returned) {
