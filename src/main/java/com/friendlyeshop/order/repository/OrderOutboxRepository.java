@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface OrderOutboxRepository extends JpaRepository<OrderOutbox, UUID> {
 
@@ -21,6 +22,7 @@ public interface OrderOutboxRepository extends JpaRepository<OrderOutbox, UUID> 
 
     long countByStatus(OutboxStatus status);
 
+    @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE OrderOutbox o SET o.status = :status, o.publishedAt = :publishedAt "
             + "WHERE o.eventId = :eventId")
@@ -29,6 +31,7 @@ public interface OrderOutboxRepository extends JpaRepository<OrderOutbox, UUID> 
             @Param("status") OutboxStatus status,
             @Param("publishedAt") Instant publishedAt);
 
+    @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE OrderOutbox o SET o.attempts = o.attempts + 1, o.nextAttemptAt = :nextAttemptAt "
             + "WHERE o.eventId = :eventId")
@@ -41,6 +44,7 @@ public interface OrderOutboxRepository extends JpaRepository<OrderOutbox, UUID> 
 
     long countByKafkaStatus(KafkaOutboxStatus status);
 
+    @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE OrderOutbox o SET o.kafkaStatus = :status, o.kafkaPublishedAt = :publishedAt "
             + "WHERE o.eventId = :eventId")
@@ -49,6 +53,7 @@ public interface OrderOutboxRepository extends JpaRepository<OrderOutbox, UUID> 
             @Param("status") KafkaOutboxStatus status,
             @Param("publishedAt") Instant publishedAt);
 
+    @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE OrderOutbox o SET o.kafkaAttempts = o.kafkaAttempts + 1, "
             + "o.kafkaNextAttemptAt = :nextAttemptAt WHERE o.eventId = :eventId")
