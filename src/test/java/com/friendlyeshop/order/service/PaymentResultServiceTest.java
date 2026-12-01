@@ -26,6 +26,7 @@ import com.friendlyeshop.order.model.enums.Currency;
 import com.friendlyeshop.order.model.enums.OrderStatus;
 import com.friendlyeshop.order.model.enums.OutboxBroker;
 import com.friendlyeshop.order.model.enums.OutboxStatus;
+import com.friendlyeshop.order.model.enums.PaymentResultOutcome;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.time.Instant;

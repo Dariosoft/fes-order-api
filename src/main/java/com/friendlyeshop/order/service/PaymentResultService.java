@@ -15,6 +15,7 @@ import com.friendlyeshop.order.messaging.outbox.repository.OutboxMessageReposito
 import com.friendlyeshop.order.model.Order;
 import com.friendlyeshop.order.model.enums.OrderStatus;
 import com.friendlyeshop.order.model.enums.OutboxBroker;
+import com.friendlyeshop.order.model.enums.PaymentResultOutcome;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.time.Instant;
 import java.util.UUID;

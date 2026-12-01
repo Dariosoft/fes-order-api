@@ -1,4 +1,4 @@
-package com.friendlyeshop.order.service;
+package com.friendlyeshop.order.model.enums;
 
 public enum StockResultOutcome {
     APPLIED,

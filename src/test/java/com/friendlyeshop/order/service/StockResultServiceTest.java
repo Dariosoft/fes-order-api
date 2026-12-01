@@ -10,6 +10,7 @@ import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.OrderEventMetrics;
 import com.friendlyeshop.order.model.dto.in.StockResultDetails;
 import com.friendlyeshop.order.model.enums.OrderStatus;
+import com.friendlyeshop.order.model.enums.StockResultOutcome;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.time.Instant;
 import java.util.UUID;
