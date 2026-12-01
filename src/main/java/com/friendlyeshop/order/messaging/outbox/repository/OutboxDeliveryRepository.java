@@ -2,7 +2,7 @@ package com.friendlyeshop.order.messaging.outbox.repository;
 
 import com.friendlyeshop.order.messaging.outbox.model.OutboxDelivery;
 import com.friendlyeshop.order.messaging.outbox.model.OutboxDeliveryId;
-import com.friendlyeshop.order.messaging.outbox.model.PendingDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.dto.PendingDelivery;
 import com.friendlyeshop.order.model.enums.OutboxBroker;
 import com.friendlyeshop.order.model.enums.OutboxStatus;
 import java.time.Instant;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public interface OutboxDeliveryRepository extends JpaRepository<OutboxDelivery, OutboxDeliveryId> {
 
     @Query("""
-            SELECT new com.friendlyeshop.order.messaging.outbox.model.PendingDelivery(
+            SELECT new com.friendlyeshop.order.messaging.outbox.model.dto.PendingDelivery(
                 m.messageId, m.eventType, m.aggregateId, m.payload, d.id.broker, d.attempts)
             FROM OutboxDelivery d, OutboxMessage m
             WHERE m.messageId = d.id.messageId

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.friendlyeshop.order.exception.InvalidPaymentEventException;
-import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
+import com.friendlyeshop.order.messaging.kafka.model.dto.PaymentEventMessage;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

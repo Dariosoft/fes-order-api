@@ -2,11 +2,11 @@ package com.friendlyeshop.order.messaging.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
+import com.friendlyeshop.order.messaging.kafka.model.dto.PaymentEventMessage;
 import com.friendlyeshop.order.messaging.order.codec.OrderLifecycleMessageCodec;
 import com.friendlyeshop.order.messaging.order.codec.StockReleaseMessageCodec;
-import com.friendlyeshop.order.messaging.order.model.OrderLifecycleMessage;
-import com.friendlyeshop.order.messaging.order.model.StockReleaseMessage;
+import com.friendlyeshop.order.messaging.order.model.dto.OrderLifecycleMessage;
+import com.friendlyeshop.order.messaging.order.model.dto.StockReleaseMessage;
 import com.friendlyeshop.order.model.Order;
 import com.friendlyeshop.order.model.OrderItem;
 import com.friendlyeshop.order.model.enums.Currency;

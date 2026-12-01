@@ -1,4 +1,4 @@
-package com.friendlyeshop.order.messaging.rabbit.model;
+package com.friendlyeshop.order.messaging.rabbit.model.dto;
 
 import com.friendlyeshop.order.model.OrderItem;
 import com.friendlyeshop.order.model.enums.Currency;

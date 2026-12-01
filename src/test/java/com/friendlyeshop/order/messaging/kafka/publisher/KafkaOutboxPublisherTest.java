@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.friendlyeshop.order.messaging.outbox.OutboxPublishOutcome;
-import com.friendlyeshop.order.messaging.outbox.model.PendingDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.dto.PendingDelivery;
 import com.friendlyeshop.order.model.enums.OutboxBroker;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;

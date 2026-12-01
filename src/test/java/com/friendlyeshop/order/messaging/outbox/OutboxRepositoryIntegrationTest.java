@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.friendlyeshop.order.messaging.outbox.model.OutboxDelivery;
 import com.friendlyeshop.order.messaging.outbox.model.OutboxMessage;
-import com.friendlyeshop.order.messaging.outbox.model.PendingDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.dto.PendingDelivery;
 import com.friendlyeshop.order.messaging.outbox.repository.OutboxDeliveryRepository;
 import com.friendlyeshop.order.messaging.outbox.repository.OutboxMessageRepository;
 import com.friendlyeshop.order.model.enums.OutboxBroker;

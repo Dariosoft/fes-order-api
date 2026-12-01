@@ -6,7 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.friendlyeshop.order.messaging.outbox.model.PendingDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.dto.PendingDelivery;
 import com.friendlyeshop.order.messaging.outbox.repository.OutboxDeliveryRepository;
 import com.friendlyeshop.order.model.enums.OutboxBroker;
 import com.friendlyeshop.order.model.enums.OutboxStatus;

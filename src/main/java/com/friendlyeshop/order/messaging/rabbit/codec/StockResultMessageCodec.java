@@ -1,6 +1,6 @@
 package com.friendlyeshop.order.messaging.rabbit.codec;
 
-import com.friendlyeshop.order.messaging.rabbit.model.StockResultMessage;
+import com.friendlyeshop.order.messaging.rabbit.model.dto.StockResultMessage;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 

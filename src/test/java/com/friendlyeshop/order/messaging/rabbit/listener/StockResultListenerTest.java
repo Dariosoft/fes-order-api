@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.rabbit.RetryAttempts;
 import com.friendlyeshop.order.messaging.rabbit.codec.StockResultMessageCodec;
-import com.friendlyeshop.order.messaging.rabbit.model.StockResultMessage;
+import com.friendlyeshop.order.messaging.rabbit.model.dto.StockResultMessage;
 import com.friendlyeshop.order.messaging.rabbit.publisher.StockResultDeadLetterPublisher;
 import com.friendlyeshop.order.model.enums.StockResultOutcome;
 import com.friendlyeshop.order.service.StockResultService;

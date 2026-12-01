@@ -1,7 +1,7 @@
-package com.friendlyeshop.order.messaging.order.model;
+package com.friendlyeshop.order.messaging.order.model.dto;
 
 import com.friendlyeshop.order.constants.MessagingNames;
-import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
+import com.friendlyeshop.order.messaging.kafka.model.dto.PaymentEventMessage;
 import com.friendlyeshop.order.model.Order;
 import com.friendlyeshop.order.model.enums.Currency;
 import com.friendlyeshop.order.model.enums.OrderStatus;

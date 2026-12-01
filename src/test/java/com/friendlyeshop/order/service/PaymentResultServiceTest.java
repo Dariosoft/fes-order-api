@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.friendlyeshop.order.exception.InvalidPaymentEventException;
 import com.friendlyeshop.order.messaging.OrderEventMetrics;
-import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
+import com.friendlyeshop.order.messaging.kafka.model.dto.PaymentEventMessage;
 import com.friendlyeshop.order.messaging.order.codec.OrderLifecycleMessageCodec;
 import com.friendlyeshop.order.messaging.order.codec.StockReleaseMessageCodec;
 import com.friendlyeshop.order.messaging.outbox.model.OutboxDelivery;

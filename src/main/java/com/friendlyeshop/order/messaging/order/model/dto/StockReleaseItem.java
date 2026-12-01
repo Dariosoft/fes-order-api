@@ -1,4 +1,4 @@
-package com.friendlyeshop.order.messaging.order.model;
+package com.friendlyeshop.order.messaging.order.model.dto;
 
 import java.util.UUID;
 

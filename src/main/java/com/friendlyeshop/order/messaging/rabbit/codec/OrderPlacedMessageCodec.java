@@ -1,6 +1,6 @@
 package com.friendlyeshop.order.messaging.rabbit.codec;
 
-import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
+import com.friendlyeshop.order.messaging.rabbit.model.dto.OrderPlacedMessage;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 

@@ -15,7 +15,7 @@ import com.friendlyeshop.order.messaging.outbox.model.OutboxMessage;
 import com.friendlyeshop.order.messaging.outbox.repository.OutboxDeliveryRepository;
 import com.friendlyeshop.order.messaging.outbox.repository.OutboxMessageRepository;
 import com.friendlyeshop.order.messaging.rabbit.codec.OrderPlacedMessageCodec;
-import com.friendlyeshop.order.messaging.rabbit.model.OrderPlacedMessage;
+import com.friendlyeshop.order.messaging.rabbit.model.dto.OrderPlacedMessage;
 import com.friendlyeshop.order.model.Order;
 import com.friendlyeshop.order.model.dto.in.CreateOrderDetails;
 import com.friendlyeshop.order.model.dto.in.OrderItemDetails;

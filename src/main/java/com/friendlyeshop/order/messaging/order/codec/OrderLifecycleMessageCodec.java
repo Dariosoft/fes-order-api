@@ -1,6 +1,6 @@
 package com.friendlyeshop.order.messaging.order.codec;
 
-import com.friendlyeshop.order.messaging.order.model.OrderLifecycleMessage;
+import com.friendlyeshop.order.messaging.order.model.dto.OrderLifecycleMessage;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 

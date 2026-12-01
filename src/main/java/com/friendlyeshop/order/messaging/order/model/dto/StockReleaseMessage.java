@@ -1,4 +1,4 @@
-package com.friendlyeshop.order.messaging.order.model;
+package com.friendlyeshop.order.messaging.order.model.dto;
 
 import com.friendlyeshop.order.model.Order;
 import java.time.Instant;

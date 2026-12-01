@@ -1,7 +1,7 @@
 package com.friendlyeshop.order.messaging.kafka.reader;
 
 import com.friendlyeshop.order.exception.InvalidPaymentEventException;
-import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
+import com.friendlyeshop.order.messaging.kafka.model.dto.PaymentEventMessage;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;

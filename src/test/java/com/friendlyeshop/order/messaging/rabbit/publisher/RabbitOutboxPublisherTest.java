@@ -12,7 +12,7 @@ import static org.mockito.Mockito.verify;
 
 import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.outbox.OutboxPublishOutcome;
-import com.friendlyeshop.order.messaging.outbox.model.PendingDelivery;
+import com.friendlyeshop.order.messaging.outbox.model.dto.PendingDelivery;
 import com.friendlyeshop.order.model.enums.OutboxBroker;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;

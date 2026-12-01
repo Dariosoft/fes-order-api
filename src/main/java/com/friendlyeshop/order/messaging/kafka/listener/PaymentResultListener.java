@@ -1,7 +1,7 @@
 package com.friendlyeshop.order.messaging.kafka.listener;
 
 import com.friendlyeshop.order.exception.InvalidPaymentEventException;
-import com.friendlyeshop.order.messaging.kafka.model.PaymentEventMessage;
+import com.friendlyeshop.order.messaging.kafka.model.dto.PaymentEventMessage;
 import com.friendlyeshop.order.messaging.kafka.reader.PaymentEventMessageReader;
 import com.friendlyeshop.order.service.PaymentResultService;
 import org.slf4j.Logger;

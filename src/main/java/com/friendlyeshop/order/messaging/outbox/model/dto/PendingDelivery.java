@@ -1,4 +1,4 @@
-package com.friendlyeshop.order.messaging.outbox.model;
+package com.friendlyeshop.order.messaging.outbox.model.dto;
 
 import com.friendlyeshop.order.model.enums.OutboxBroker;
 import java.util.UUID;

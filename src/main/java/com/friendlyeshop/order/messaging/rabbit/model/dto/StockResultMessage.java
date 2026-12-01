@@ -1,4 +1,4 @@
-package com.friendlyeshop.order.messaging.rabbit.model;
+package com.friendlyeshop.order.messaging.rabbit.model.dto;
 
 import java.time.Instant;
 import java.util.UUID;
