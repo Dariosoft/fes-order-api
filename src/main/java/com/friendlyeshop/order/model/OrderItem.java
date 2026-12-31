@@ -28,6 +28,9 @@ public class OrderItem {
     @JoinColumn(name = "order_id", nullable = false)
     private Order order;
 
+    @Column(name = "name", nullable = false, length = 200)
+    private String name;
+
     @Column(name = "quantity", nullable = false)
     private int quantity;
 
@@ -42,13 +45,23 @@ public class OrderItem {
     }
 
     public static OrderItem create(
-            Order order, UUID productId, int quantity, BigDecimal unitPrice, Currency currency) {
+            Order order,
+            UUID productId,
+            String name,
+            int quantity,
+            BigDecimal unitPrice,
+            Currency currency) {
         OrderItem item = new OrderItem();
         item.id = new OrderItemId(order.getId(), productId);
         item.order = order;
+        item.name = name;
         item.quantity = quantity;
         item.unitPrice = unitPrice;
         item.currency = currency;
         return item;
+    }
+
+    public void changeQuantity(int newQuantity) {
+        this.quantity = newQuantity;
     }
 }

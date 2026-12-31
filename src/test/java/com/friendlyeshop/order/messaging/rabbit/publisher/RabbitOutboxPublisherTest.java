@@ -126,6 +126,39 @@ class RabbitOutboxPublisherTest {
         }
     }
 
+    @Test
+    void publishesStockCommandsToOrdersExchangeWithTheirRoutingKey() {
+        PendingDelivery reserve = new PendingDelivery(
+                UUID.randomUUID(),
+                MessagingNames.STOCK_RESERVE_ROUTING_KEY,
+                UUID.randomUUID(),
+                "{\"items\":[]}",
+                OutboxBroker.RABBIT,
+                0);
+        PendingDelivery release = new PendingDelivery(
+                UUID.randomUUID(),
+                MessagingNames.STOCK_RELEASE_ROUTING_KEY,
+                UUID.randomUUID(),
+                "{\"items\":[]}",
+                OutboxBroker.RABBIT,
+                0);
+        completeSend(new CorrelationData.Confirm(true, null), null);
+
+        assertThat(publisher.publish(reserve).published()).isTrue();
+        assertThat(publisher.publish(release).published()).isTrue();
+
+        verify(rabbitTemplate).send(
+                eq(MessagingNames.ORDERS_EXCHANGE),
+                eq(MessagingNames.STOCK_RESERVE_ROUTING_KEY),
+                any(Message.class),
+                any(CorrelationData.class));
+        verify(rabbitTemplate).send(
+                eq(MessagingNames.ORDERS_EXCHANGE),
+                eq(MessagingNames.STOCK_RELEASE_ROUTING_KEY),
+                any(Message.class),
+                any(CorrelationData.class));
+    }
+
     private void completeSend(CorrelationData.Confirm confirm, ReturnedMessage returned) {
         doAnswer(invocation -> {
             CorrelationData correlation = invocation.getArgument(3);

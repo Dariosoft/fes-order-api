@@ -5,6 +5,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/orders}
     username: ${DATABASE_USERNAME:orders}
     password: ${DATABASE_PASSWORD:orders-local}
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   jpa:
     hibernate:
       ddl-auto: validate
@@ -56,6 +59,10 @@ server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
 app:
+  account-api:
+    base-url: ${ACCOUNT_API_BASE_URL:http://localhost:8081}
+  catalog-api:
+    base-url: ${CATALOG_API_BASE_URL:http://localhost:8082}
   outbox:
     poll-interval-ms: 5000
     batch-size: 50
@@ -64,5 +71,4 @@ app:
     stock-results-queue: order.stock-results
   kafka:
     topic: orders.events
-    payments-topic: payments.events
     send-timeout-ms: 5000
