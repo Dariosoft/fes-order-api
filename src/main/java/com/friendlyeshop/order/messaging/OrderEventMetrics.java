@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class OrderEventMetrics {
 
+    private final MeterRegistry registry;
+
     private final Counter ordersCreated;
 
     private final Counter stockReserved;
@@ -18,43 +20,22 @@ public class OrderEventMetrics {
 
     private final Counter stockResultsUnknown;
 
-    private final Counter ordersPaid;
-
-    private final Counter ordersCancelled;
-
-    private final Counter paymentResultsIgnored;
-
-    private final Counter paymentResultsUnknown;
-
     public OrderEventMetrics(MeterRegistry registry) {
+        this.registry = registry;
         this.ordersCreated = Counter.builder("orders_created_total")
-                .description("Orders accepted through POST /orders")
+                .description("Orders accepted through POST /orders/purchases")
                 .register(registry);
         this.stockReserved = Counter.builder("orders_stock_results_total")
-                .tag("result", OrderStatus.STOCK_RESERVED.name())
+                .tag("result", "STOCK_RESERVED")
                 .register(registry);
         this.stockRejected = Counter.builder("orders_stock_results_total")
-                .tag("result", OrderStatus.STOCK_REJECTED.name())
+                .tag("result", "STOCK_REJECTED")
                 .register(registry);
         this.stockResultsIgnored = Counter.builder("orders_stock_results_ignored_total")
-                .description("Stock results ignored because the order already left PENDING")
+                .description("Stock results received that do not change order state")
                 .register(registry);
         this.stockResultsUnknown = Counter.builder("orders_stock_results_unknown_total")
                 .description("Stock results received for unknown orders")
-                .register(registry);
-        this.ordersPaid = Counter.builder("orders_payment_results_total")
-                .tag("result", OrderStatus.PAID.name())
-                .description("Payment results applied to orders")
-                .register(registry);
-        this.ordersCancelled = Counter.builder("orders_payment_results_total")
-                .tag("result", OrderStatus.CANCELLED.name())
-                .description("Payment results applied to orders")
-                .register(registry);
-        this.paymentResultsIgnored = Counter.builder("orders_payment_results_ignored_total")
-                .description("Payment results ignored because the order is not STOCK_RESERVED")
-                .register(registry);
-        this.paymentResultsUnknown = Counter.builder("orders_payment_results_unknown_total")
-                .description("Payment results received for unknown orders")
                 .register(registry);
     }
 
@@ -62,37 +43,54 @@ public class OrderEventMetrics {
         ordersCreated.increment();
     }
 
-    public void stockResult(OrderStatus targetStatus) {
-        switch (targetStatus) {
-            case STOCK_RESERVED -> stockReserved.increment();
-            case STOCK_REJECTED -> stockRejected.increment();
-            default -> throw new IllegalArgumentException(
-                    "Not a stock result status: " + targetStatus);
-        }
+    public void transitionApplied(OrderStatus targetStatus) {
+        transition(targetStatus, "applied");
     }
 
-    public void stockResultIgnored() {
+    public void transitionRejected(OrderStatus targetStatus) {
+        transition(targetStatus, "rejected");
+    }
+
+    public void editApplied() {
+        edit("applied");
+    }
+
+    public void editRejected() {
+        edit("rejected");
+    }
+
+    private void transition(OrderStatus targetStatus, String result) {
+        Counter.builder("orders_transitions_total")
+                .tag("status", targetStatus.name())
+                .tag("result", result)
+                .register(registry)
+                .increment();
+    }
+
+    private void edit(String result) {
+        Counter.builder("orders_edits_total")
+                .tag("result", result)
+                .register(registry)
+                .increment();
+    }
+
+    public void stockCommand(String routingKey) {
+        Counter.builder("orders_stock_commands_total")
+                .tag("routingKey", routingKey)
+                .register(registry)
+                .increment();
+    }
+
+    public void stockResult(String result) {
+        switch (result) {
+            case "STOCK_RESERVED" -> stockReserved.increment();
+            case "STOCK_REJECTED" -> stockRejected.increment();
+            default -> throw new IllegalArgumentException("Not a stock result tag: " + result);
+        }
         stockResultsIgnored.increment();
     }
 
     public void stockResultUnknown() {
         stockResultsUnknown.increment();
-    }
-
-    public void paymentResult(OrderStatus targetStatus) {
-        switch (targetStatus) {
-            case PAID -> ordersPaid.increment();
-            case CANCELLED -> ordersCancelled.increment();
-            default -> throw new IllegalArgumentException(
-                    "Not a payment result status: " + targetStatus);
-        }
-    }
-
-    public void paymentResultIgnored() {
-        paymentResultsIgnored.increment();
-    }
-
-    public void paymentResultUnknown() {
-        paymentResultsUnknown.increment();
     }
 }

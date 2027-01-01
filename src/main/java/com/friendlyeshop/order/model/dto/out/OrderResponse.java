@@ -1,19 +1,21 @@
 package com.friendlyeshop.order.model.dto.out;
 
 import com.friendlyeshop.order.model.Order;
-import com.friendlyeshop.order.model.enums.Currency;
 import com.friendlyeshop.order.model.enums.OrderStatus;
-import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public record OrderResponse(
         UUID orderId,
+        String orderNumber,
         OrderStatus status,
-        BigDecimal total,
-        Currency currency) {
+        List<CurrencyTotalResponse> totalsByCurrency) {
 
-    public static OrderResponse from(Order order) {
+    public static OrderResponse from(Order order, List<CurrencyTotalResponse> totalsByCurrency) {
         return new OrderResponse(
-                order.getId(), order.getStatus(), order.getTotal(), order.getCurrency());
+                order.getId(),
+                order.formattedOrderNumber(),
+                order.getStatus(),
+                List.copyOf(totalsByCurrency));
     }
 }

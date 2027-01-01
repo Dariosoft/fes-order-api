@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.exception.InvalidStockResultException;
 import com.friendlyeshop.order.messaging.rabbit.model.dto.StockResultMessage;
-import com.friendlyeshop.order.model.enums.OrderStatus;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -17,24 +16,25 @@ class StockResultDetailsTest {
             UUID.randomUUID(), UUID.randomUUID(), Instant.now(), null, null);
 
     @Test
-    void mapsStockReservedRoutingKeyToStockReservedStatus() {
+    void mapsStockReservedRoutingKeyToReservedTag() {
         StockResultDetails details =
                 StockResultDetails.from(message, MessagingNames.STOCK_RESERVED_EVENT);
 
-        assertThat(details.targetStatus()).isEqualTo(OrderStatus.STOCK_RESERVED);
+        assertThat(details.stockResultTag()).isEqualTo("STOCK_RESERVED");
     }
 
     @Test
-    void mapsStockRejectedRoutingKeyToStockRejectedStatus() {
+    void mapsStockRejectedRoutingKeyToRejectedTag() {
         StockResultDetails details =
                 StockResultDetails.from(message, MessagingNames.STOCK_REJECTED_EVENT);
 
-        assertThat(details.targetStatus()).isEqualTo(OrderStatus.STOCK_REJECTED);
+        assertThat(details.stockResultTag()).isEqualTo("STOCK_REJECTED");
     }
 
     @Test
     void rejectsUnsupportedRoutingKey() {
-        assertThatThrownBy(() -> StockResultDetails.from(message, "stock.unknown").targetStatus())
+        StockResultDetails details = StockResultDetails.from(message, "stock.unknown");
+        assertThatThrownBy(details::stockResultTag)
                 .isInstanceOf(InvalidStockResultException.class);
     }
 }

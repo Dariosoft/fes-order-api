@@ -55,7 +55,7 @@ class StockResultListenerTest {
 
     @Test
     void acknowledgesAfterSuccessfulProcessing() throws Exception {
-        when(stockResultService.apply(any())).thenReturn(StockResultOutcome.APPLIED);
+        when(stockResultService.apply(any())).thenReturn(StockResultOutcome.RECORDED);
 
         listener.onStockResult(message(1), channel);
 

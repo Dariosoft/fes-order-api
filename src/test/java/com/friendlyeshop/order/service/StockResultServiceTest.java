@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 import com.friendlyeshop.order.constants.MessagingNames;
 import com.friendlyeshop.order.messaging.OrderEventMetrics;
 import com.friendlyeshop.order.model.dto.in.StockResultDetails;
-import com.friendlyeshop.order.model.enums.OrderStatus;
 import com.friendlyeshop.order.model.enums.StockResultOutcome;
 import com.friendlyeshop.order.repository.OrderRepository;
 import java.time.Instant;
@@ -37,37 +36,33 @@ class StockResultServiceTest {
     }
 
     @Test
-    void appliesReservedFromPending() {
+    void recordsReservedResultWithoutTouchingTheOrder() {
         UUID orderId = UUID.randomUUID();
-        when(orderRepository.transitionStatus(
-                orderId, OrderStatus.PENDING, OrderStatus.STOCK_RESERVED)).thenReturn(1);
+        when(orderRepository.existsById(orderId)).thenReturn(true);
 
         StockResultOutcome outcome =
                 stockResultService.apply(result(MessagingNames.STOCK_RESERVED_EVENT, orderId));
 
-        assertThat(outcome).isEqualTo(StockResultOutcome.APPLIED);
-        verify(metrics).stockResult(OrderStatus.STOCK_RESERVED);
-        verify(orderRepository, never()).existsById(any());
+        assertThat(outcome).isEqualTo(StockResultOutcome.RECORDED);
+        verify(metrics).stockResult("STOCK_RESERVED");
+        verify(orderRepository, never()).save(any());
     }
 
     @Test
-    void appliesRejectedFromPending() {
+    void recordsRejectedResultWithoutTouchingTheOrder() {
         UUID orderId = UUID.randomUUID();
-        when(orderRepository.transitionStatus(
-                orderId, OrderStatus.PENDING, OrderStatus.STOCK_REJECTED)).thenReturn(1);
+        when(orderRepository.existsById(orderId)).thenReturn(true);
 
         StockResultOutcome outcome =
                 stockResultService.apply(result(MessagingNames.STOCK_REJECTED_EVENT, orderId));
 
-        assertThat(outcome).isEqualTo(StockResultOutcome.APPLIED);
-        verify(metrics).stockResult(OrderStatus.STOCK_REJECTED);
+        assertThat(outcome).isEqualTo(StockResultOutcome.RECORDED);
+        verify(metrics).stockResult("STOCK_REJECTED");
     }
 
     @Test
-    void appliesOnlyTheFirstTransitionWhenResultsArriveConcurrently() {
+    void confirmsRedeliveredResultIdempotently() {
         UUID orderId = UUID.randomUUID();
-        when(orderRepository.transitionStatus(
-                orderId, OrderStatus.PENDING, OrderStatus.STOCK_RESERVED)).thenReturn(1, 0);
         when(orderRepository.existsById(orderId)).thenReturn(true);
 
         StockResultOutcome first =
@@ -75,34 +70,14 @@ class StockResultServiceTest {
         StockResultOutcome second =
                 stockResultService.apply(result(MessagingNames.STOCK_RESERVED_EVENT, orderId));
 
-        assertThat(first).isEqualTo(StockResultOutcome.APPLIED);
-        assertThat(second).isEqualTo(StockResultOutcome.IGNORED);
-        verify(metrics).stockResult(OrderStatus.STOCK_RESERVED);
-        verify(metrics).stockResultIgnored();
-    }
-
-    @Test
-    void ignoresContradictoryResultAfterTheFirstTransition() {
-        UUID orderId = UUID.randomUUID();
-        when(orderRepository.transitionStatus(
-                orderId, OrderStatus.PENDING, OrderStatus.STOCK_REJECTED)).thenReturn(1);
-        when(orderRepository.transitionStatus(
-                orderId, OrderStatus.PENDING, OrderStatus.STOCK_RESERVED)).thenReturn(0);
-        when(orderRepository.existsById(orderId)).thenReturn(true);
-
-        stockResultService.apply(result(MessagingNames.STOCK_REJECTED_EVENT, orderId));
-        StockResultOutcome lateReservation =
-                stockResultService.apply(result(MessagingNames.STOCK_RESERVED_EVENT, orderId));
-
-        assertThat(lateReservation).isEqualTo(StockResultOutcome.IGNORED);
-        verify(metrics).stockResult(OrderStatus.STOCK_REJECTED);
-        verify(metrics, never()).stockResult(OrderStatus.STOCK_RESERVED);
+        assertThat(first).isEqualTo(StockResultOutcome.RECORDED);
+        assertThat(second).isEqualTo(StockResultOutcome.RECORDED);
+        verify(metrics, org.mockito.Mockito.times(2)).stockResult("STOCK_RESERVED");
     }
 
     @Test
     void reportsUnknownOrderWithoutUpdatingAnything() {
         UUID orderId = UUID.randomUUID();
-        when(orderRepository.transitionStatus(any(), any(), any())).thenReturn(0);
         when(orderRepository.existsById(orderId)).thenReturn(false);
 
         StockResultOutcome outcome =
@@ -110,7 +85,7 @@ class StockResultServiceTest {
 
         assertThat(outcome).isEqualTo(StockResultOutcome.UNKNOWN);
         verify(metrics).stockResultUnknown();
-        verify(metrics, never()).stockResultIgnored();
+        verify(metrics, never()).stockResult(any());
     }
 
     private StockResultDetails result(String eventType, UUID orderId) {
